@@ -40,8 +40,9 @@ export interface Range {
   step: number;
 }
 
+/** Each min sits on its step: a range input steps from its min. */
 export const RANGES = {
-  base: { min: 0.001, max: 150, step: 0.01 },
+  base: { min: 0.01, max: 150, step: 0.01 },
   dmax: { min: 0.1, max: 6, step: 0.001 },
   offset: { min: -1, max: 1, step: 0.001 },
   low: { min: 0.25, max: 2, step: 0.001 },
@@ -90,6 +91,11 @@ const THRESHOLD = 2.3283064365386963e-10;
 const LUMA: RGB = [0.2126, 0.7152, 0.0722];
 
 export const clampTo = (v: number, r: Range): number => Math.min(r.max, Math.max(r.min, v));
+/** `v` on the range's step, to the step's decimals, as core's Slider shows it. */
+export const onStep = (v: number, r: Range): number => {
+  const d = (String(r.step).split(".")[1] ?? "").length;
+  return Number((Math.round(v / r.step) * r.step).toFixed(d));
+};
 /** A picker's result in its range, or what it was where the area gives no
  *  answer (an area at the film base divides zero by zero). */
 const settle = (v: number, was: number, r: Range): number => (Number.isFinite(v) ? clampTo(v, r) : was);

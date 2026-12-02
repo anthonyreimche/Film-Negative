@@ -10,19 +10,23 @@
 import * as React from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type {
+  AreaPick,
   AutoButtonProps,
   ButtonProps,
   CanvasPoint,
-  CanvasTool,
   CatalogPhoto,
   CatalogState,
   DevelopParams,
   DevelopState,
   FloatCaptureOptions,
   FloatFrame,
+  FrameUv,
+  FrameUvRect,
   HistogramData,
+  LoadingDotsProps,
   LiveFloatCaptureOptions,
   PanelContribution,
+  PanelProps,
   ParamScope,
   PickDragTool,
   ProcessingStageContribution,
@@ -34,6 +38,7 @@ import type {
   SettingsContribution,
   SliderProps,
   StackProps,
+  TextProps,
   UITokens,
 } from "../../src/safelight";
 import { EXT_ID } from "../../src/params";
@@ -78,8 +83,12 @@ export interface Rig {
   setCanvasSize(width: number, height: number): void;
   pickDrag(): PickDragTool | null;
   dropPickDrag(): void;
-  canvasTool(): CanvasTool | null;
-  dropCanvasTool(): void;
+  /** The area pick the panel is waiting with, if any. */
+  areaPick(): AreaPick | null;
+  /** Pick an area on the image, as core does: it lets the canvas go first. */
+  pickArea(area: FrameUvRect | FrameUv): void;
+  /** Escape over the image while an area pick waits. */
+  cancelAreaPick(): void;
   viewValues(): Record<string, unknown> | null;
   develop: FakeDevelopStore;
   settle(): void;
@@ -121,6 +130,17 @@ const TOKENS: UITokens = {
   white: "var(--color-white)",
   fontMono: "var(--font-mono)",
   fontCode: "var(--font-code)",
+  text2xs: "var(--sl-text-2xs)",
+  textXs: "var(--sl-text-xs)",
+  textSm: "var(--sl-text-sm)",
+  headingCase: "var(--sl-heading-case)",
+  headingTracking: "var(--sl-heading-tracking)",
+  shadowMenu: "var(--shadow-menu)",
+  shadowOverlay: "var(--shadow-overlay)",
+  scrim: "var(--color-scrim)",
+  warning: "var(--color-warning)",
+  danger: "var(--color-danger)",
+  rowSelected: "var(--sl-row-selected)",
 };
 
 let histogramSerial = 0;
@@ -159,7 +179,7 @@ export function fakeApi(options: RigOptions = {}): Rig {
   let render: (call: RenderCall) => FloatFrame | null = () => null;
   let canvas = { width: 400, height: 300 };
   const pick = subscribable<PickDragTool | null>(null);
-  const tool = subscribable<CanvasTool | null>(null);
+  const area = subscribable<AreaPick | null>(null);
   let viewValues: Record<string, unknown> | null = null;
   const maskId = options.maskId ?? null;
   const mask = create<{ bag: Record<string, unknown> }>()(() => ({ bag: {} }));
@@ -257,7 +277,10 @@ export function fakeApi(options: RigOptions = {}): Rig {
       Section: ({ title, right, children }: SectionProps) =>
         React.createElement("section", { "aria-label": typeof title === "string" ? title : undefined }, title, right, children),
       Row: ({ children, style }: RowProps) => React.createElement("div", { style }, children),
-      Stack: ({ children, style }: StackProps) => React.createElement("div", { style }, children),
+      Stack: ({ children, style, gap }: StackProps) => React.createElement("div", { style, "data-gap": gap }, children),
+      Text: ({ tone = "primary", size = "sm", role, title, children }: TextProps) =>
+        React.createElement("span", { role, title, "data-text-tone": tone, "data-text-size": size }, children),
+      LoadingDots: ({ label }: LoadingDotsProps) => React.createElement("span", { "data-loading-dots": "" }, label),
       tokens: TOKENS,
     },
     "api.ui",
@@ -268,11 +291,11 @@ export function fakeApi(options: RigOptions = {}): Rig {
       useParamScope,
       usePickDragHeld: () => pick.use() !== null,
       setPickDrag: (t) => pick.set(t),
-      useCanvasToolHeld: () => tool.use() !== null,
-      setCanvasTool: (t) => tool.set(t),
-      framePoint: (el: Element, clientX: number, clientY: number) => {
-        const r = el.getBoundingClientRect();
-        return { x: clientX - r.left, y: clientY - r.top };
+      useCanvasToolHeld: () => area.use() !== null,
+      setAreaPick: (next) => {
+        const taken = area.get();
+        area.set(next);
+        if (taken && next) taken.onCancel?.();
       },
       setViewValues: (values) => void (viewValues = values),
       captureFrame: async () => fake<ImageBitmap>({ width: canvas.width, height: canvas.height, close: () => undefined }, "bitmap"),
@@ -301,10 +324,9 @@ export function fakeApi(options: RigOptions = {}): Rig {
         for (const u of c.uniforms) defaults.set(`${c.id}.${u.key}`, u.default);
       },
       registerSettings: (c) => void settingsSections.push(c),
-      components: fake<SafelightAPI["components"]>({ Slider, AutoButton }, "api.components"),
+      components: fake<SafelightAPI["components"]>({ Panel: ({ title, children }: PanelProps) => React.createElement("div", { "data-panel": title }, children), Slider, AutoButton, PickerIcon: () => React.createElement("svg", { "data-picker-icon": "" }) }, "api.components"),
       ui,
       develop: developApi,
-      cursors: fake<SafelightAPI["cursors"]>({ resolve: (token: string) => (token === "pick" ? "cell" : "default") }, "api.cursors"),
       stores: fake<SafelightAPI["stores"]>(
         { useDevelopStore: storeOf<DevelopState, FakeDevelop>(develop, "develop state"), useCatalogStore: storeOf<CatalogState, Pick<CatalogState, "photos">>(catalog, "catalog state") },
         "api.stores",
@@ -351,8 +373,17 @@ export function fakeApi(options: RigOptions = {}): Rig {
     setCanvasSize: (width, height) => void (canvas = { width, height }),
     pickDrag: pick.get,
     dropPickDrag: () => pick.set(null),
-    canvasTool: tool.get,
-    dropCanvasTool: () => tool.set(null),
+    areaPick: area.get,
+    pickArea: (at) => {
+      const waiting = area.get();
+      area.set(null);
+      waiting?.onPick(at);
+    },
+    cancelAreaPick: () => {
+      const waiting = area.get();
+      area.set(null);
+      waiting?.onCancel?.();
+    },
     viewValues: () => viewValues,
     develop,
     settle: () => develop.setState({ histogram: fake<HistogramData>({}, `histogram#${++histogramSerial}`) }),

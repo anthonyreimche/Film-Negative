@@ -271,3 +271,14 @@ describe("autoNegative", () => {
     expect(autoNegative(set, { dense, thin }).base).toEqual([95, 42, 21]);
   });
 });
+
+describe("ranges", () => {
+  // A native range input steps from its min, so a min off the step grid puts
+  // every dragged value off the grid too (113.001, 71.771).
+  it("starts every range on its own step, so a drag lands on the step", () => {
+    for (const [name, r] of Object.entries(RANGES)) {
+      const steps = r.min / r.step;
+      expect(Math.abs(steps - Math.round(steps)), name).toBeLessThan(1e-9);
+    }
+  });
+});

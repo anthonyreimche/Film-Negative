@@ -1,15 +1,14 @@
 // The panel: the film type and Auto, then the film base, the film's density
 // range, the two colour balances (colour film only) and the print. Every row
 // edits the photo's bag through the param scope; a drag writes live and
-// commits on release, so one gesture is one undo step. A picker hands the
-// canvas to AreaOverlay and reads what is dragged there (measure.ts).
+// commits on release, so one gesture is one undo step. A picker waits for an
+// area of the image through core's area pick and reads it (measure.ts).
 
 import { PICKERS, autoFit, pickArea, type PickerKind, type Result } from "./measure";
-import type { Uv, UvRect } from "./metering";
-import { RANGES, startOf, type Negative, type RGB, type Range, type Stock } from "./model";
+import { RANGES, onStep, startOf, type Negative, type RGB, type Range, type Stock } from "./model";
 import { negativePatch, readNegative } from "./params";
 import { React, api } from "./rt";
-import type { OverlayRect2, ParamScope } from "./safelight";
+import type { ParamScope } from "./safelight";
 
 const STOCKS: readonly { value: Stock; label: string }[] = [
   { value: "off", label: "Off" },
@@ -18,6 +17,9 @@ const STOCKS: readonly { value: Stock; label: string }[] = [
 ];
 
 const CHANNELS = ["Red", "Green", "Blue"] as const;
+
+/** Holds the status line's height while it has nothing to say. */
+const NO_STATUS = " ";
 
 type NumberKey = "dmax" | "offset" | "black" | "grade" | "gloss" | "exposure";
 type ColourKey = "base" | "low" | "high";
@@ -33,15 +35,25 @@ const LABEL: Readonly<Record<NumberKey, string>> = {
 
 const commitLabel = (name: string) => `Film Negative ${name.toLowerCase()}`;
 
+/** A result speaks for the photo and values it left; any other change, an
+ *  undo, a reset or another photo, makes it stale. */
+const stampOf = (photoId: string | null, n: Negative) => `${photoId ?? ""}|${JSON.stringify(n)}`;
+
+interface Status {
+  text: string;
+  at: string;
+}
+
 const withChannel = (v: RGB, c: number, x: number): RGB => [c === 0 ? x : v[0], c === 1 ? x : v[1], c === 2 ? x : v[2]];
 
 export function FilmNegativePanel() {
   const scope = api.develop.useParamScope();
-  const { AutoButton } = api.components;
-  const { SegmentedControl, Stack, tokens } = api.ui;
-  const hasPhoto = api.stores.useDevelopStore((s) => s.photoId !== null);
+  const { AutoButton, Panel } = api.components;
+  const { LoadingDots, SegmentedControl, Stack, Text } = api.ui;
+  const photoId = api.stores.useDevelopStore((s) => s.photoId);
   const n = readNegative(scope.getParams());
-  const [status, setStatus] = React.useState("");
+  const [status, setStatus] = React.useState<Status | null>(null);
+  const [reading, setReading] = React.useState(false);
   const [armed, setArmed] = React.useState<PickerKind | null>(null);
   const held = api.develop.useCanvasToolHeld();
 
@@ -50,7 +62,12 @@ export function FilmNegativePanel() {
     if (!held) setArmed(null);
   }, [held]);
 
-  const report = React.useCallback((r: Result) => setStatus(r.kind === "done" ? r.status : r.reason), []);
+  const report = (r: Result) => {
+    setReading(false);
+    const at = stampOf(api.stores.useDevelopStore.getState().photoId, readNegative(scope.getParams()));
+    setStatus({ text: r.kind === "done" ? r.status : r.reason, at });
+  };
+  const shown = status && status.at === stampOf(photoId, n) ? status.text : "";
 
   const chooseStock = (stock: Stock) => {
     if (stock === n.stock) return;
@@ -60,43 +77,40 @@ export function FilmNegativePanel() {
   };
 
   const arm = (kind: PickerKind) => {
+    setStatus(null);
     if (armed === kind) {
-      cancelArea();
+      api.develop.setAreaPick(null);
       setArmed(null);
-      setStatus("");
       return;
     }
-    setArmed(kind);
-    setStatus(`${PICKERS[kind].name}: drag over ${PICKERS[kind].over}, or click it. Esc cancels.`);
-    armArea(
-      (at) => {
+    api.develop.setAreaPick({
+      onPick: (at) => {
         setArmed(null);
-        setStatus("Reading…");
+        setReading(true);
         void pickArea(kind, at).then(report);
       },
-      () => {
-        setArmed(null);
-        setStatus("");
-      },
-    );
+      onCancel: () => setArmed((a) => (a === kind ? null : a)),
+    });
+    setArmed(kind);
   };
 
   const runAuto = () => {
-    setStatus("Reading…");
+    setStatus(null);
+    setReading(true);
     void autoFit().then(report);
   };
 
   return (
-    <div style={{ padding: 8 }}>
+    <Panel title="Film Negative">
       <Stack gap={6}>
         <SegmentedControl size="sm" value={n.stock} options={[...STOCKS]} onChange={(v) => chooseStock(STOCKS.find((s) => s.value === v)?.value ?? "off")} />
-        <AutoButton title="Auto: fit the film and the print to this photo" disabled={!hasPhoto} onClick={runAuto} />
+        <AutoButton title="Auto: fit the film and the print to this photo" disabled={photoId === null} onClick={runAuto} />
+        {n.stock !== "off" && <Rows scope={scope} n={n} armed={armed} arm={arm} />}
+        <Text role="status" tone="muted">
+          {reading ? <LoadingDots label="Reading" /> : shown || NO_STATUS}
+        </Text>
       </Stack>
-      {n.stock !== "off" && <Rows scope={scope} n={n} armed={armed} arm={arm} />}
-      <div role="status" aria-live="polite" style={{ color: tokens.textMuted, fontSize: 11, minHeight: 14, marginTop: 4 }}>
-        {status}
-      </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -108,8 +122,8 @@ interface RowsProps {
 }
 
 function Rows({ scope, n, armed, arm }: RowsProps) {
-  const { Slider } = api.components;
-  const { Button, Row, Section } = api.ui;
+  const { PickerIcon, Slider } = api.components;
+  const { Button, Row, Section, Stack } = api.ui;
   const start = startOf(n.stock);
   const bw = n.stock === "bw";
 
@@ -119,10 +133,13 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
       size="sm"
       active={armed === kind}
       aria-pressed={armed === kind}
-      title={`Pick ${PICKERS[kind].name}: ${PICKERS[kind].over} (Esc cancels)`}
+      title={`Pick ${PICKERS[kind].name}: drag over or click ${PICKERS[kind].over} (Esc cancels)`}
       onClick={() => arm(kind)}
     >
-      {label}
+      <Row gap={4} align="center">
+        <PickerIcon size={12} />
+        {label}
+      </Row>
     </Button>
   );
 
@@ -130,11 +147,11 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
     <Slider
       key={label}
       label={label}
-      value={value}
+      value={onStep(value, range)}
       min={range.min}
       max={range.max}
       step={range.step}
-      defaultValue={rest}
+      defaultValue={onStep(rest, range)}
       onChange={(v) => scope.setParams(negativePatch(write(v)))}
       onCommit={() => scope.commit(commitLabel(name))}
     />
@@ -150,11 +167,15 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
   return (
     <>
       <Section title="Film base" right={pick("base")}>
-        {bw ? slider("Density", n.base[0], RANGES.base, start.base[0], (v) => ({ base: [v, v, v] }), "Film base") : colour("base", "Film base")}
+        <Stack gap={2}>
+          {bw ? slider("Density", n.base[0], RANGES.base, start.base[0], (v) => ({ base: [v, v, v] }), "Film base") : colour("base", "Film base")}
+        </Stack>
       </Section>
       <Section title="Film">
-        {number("dmax")}
-        {number("offset")}
+        <Stack gap={2}>
+          {number("dmax")}
+          {number("offset")}
+        </Stack>
         <Row gap={6}>
           {pick("dmax", "Pick D max")}
           {pick("offset", "Pick Scan bias")}
@@ -163,97 +184,25 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
       {!bw && (
         <>
           <Section title="Shadows colour" right={pick("low")}>
-            {colour("low", "Shadows colour")}
+            <Stack gap={2}>{colour("low", "Shadows colour")}</Stack>
           </Section>
           <Section title="Highlights white balance" right={pick("high")}>
-            {colour("high", "Highlights white balance")}
+            <Stack gap={2}>{colour("high", "Highlights white balance")}</Stack>
           </Section>
         </>
       )}
       <Section title="Print">
-        {number("black")}
-        {number("grade")}
-        {number("gloss")}
-        {number("exposure")}
+        <Stack gap={2}>
+          {number("black")}
+          {number("grade")}
+          {number("gloss")}
+          {number("exposure")}
+        </Stack>
         <Row gap={6}>
           {pick("black", "Pick Paper black")}
           {pick("exposure", "Pick Print exposure")}
         </Row>
       </Section>
     </>
-  );
-}
-
-let pendingArea: { pick: (at: UvRect | Uv) => void; cancel: () => void } | null = null;
-
-/** Hand the canvas to AreaOverlay; `pick` gets what was dragged or clicked. */
-function armArea(pick: (at: UvRect | Uv) => void, cancel: () => void): void {
-  pendingArea?.cancel();
-  pendingArea = { pick, cancel };
-  api.develop.setCanvasTool({
-    overlay: AreaOverlay,
-    onEscape: () => {
-      pendingArea?.cancel();
-      pendingArea = null;
-    },
-  });
-}
-
-function cancelArea(): void {
-  pendingArea = null;
-  api.develop.setCanvasTool(null);
-}
-
-/** A drag shorter than this, in screen pixels, is a click on a spot. */
-const CLICK_PX = 4;
-
-/** The picker's rectangle over the image. `rect` is the box the frame shows;
- *  the pointer is placed in its layout px, which Interface scale leaves as
- *  it is. */
-export function AreaOverlay({ rect }: { rect: OverlayRect2 }) {
-  const { tokens } = api.ui;
-  const [drag, setDrag] = React.useState<{ from: Uv; to: Uv; startX: number; startY: number } | null>(null);
-
-  const uvAt = (e: React.PointerEvent<HTMLDivElement>): Uv => {
-    const p = api.develop.framePoint(e.currentTarget, e.clientX, e.clientY);
-    return { x: (p.x - rect.x) / rect.w, y: (p.y - rect.y) / rect.h };
-  };
-
-  const finish = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!drag) return;
-    const to = uvAt(e);
-    const moved = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= CLICK_PX;
-    const at: UvRect | Uv = moved ? { x0: drag.from.x, y0: drag.from.y, x1: to.x, y1: to.y } : drag.from;
-    setDrag(null);
-    const pending = pendingArea;
-    pendingArea = null;
-    api.develop.setCanvasTool(null);
-    pending?.pick(at);
-  };
-
-  const box =
-    drag &&
-    ({
-      left: rect.x + Math.min(drag.from.x, drag.to.x) * rect.w,
-      top: rect.y + Math.min(drag.from.y, drag.to.y) * rect.h,
-      width: Math.abs(drag.to.x - drag.from.x) * rect.w,
-      height: Math.abs(drag.to.y - drag.from.y) * rect.h,
-    } as const);
-
-  return (
-    <div
-      data-testid="area-surface"
-      style={{ position: "absolute", inset: 0, cursor: api.cursors.resolve("pick"), pointerEvents: "auto" }}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        const at = uvAt(e);
-        setDrag({ from: at, to: at, startX: e.clientX, startY: e.clientY });
-      }}
-      onPointerMove={(e) => drag && setDrag({ ...drag, to: uvAt(e) })}
-      onPointerUp={finish}
-    >
-      {box && <div style={{ position: "absolute", ...box, border: `1px solid ${tokens.accent}`, pointerEvents: "none" }} />}
-    </div>
   );
 }

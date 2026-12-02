@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activate } from "../src/index";
 import { BW_FILM, COLOUR_FILM, DEFAULT_NEGATIVE } from "../src/model";
 import { MEASURE_BAG, key, negativePatch, readNegative } from "../src/params";
-import { AreaOverlay, FilmNegativePanel } from "../src/Panel";
+import { FilmNegativePanel } from "../src/Panel";
 import { React } from "../src/rt";
 import { fakeApi, floatFrame, type RigOptions } from "./support/fake-api";
 
@@ -31,16 +31,8 @@ const labels = (rig: ReturnType<typeof fakeApi>, root: ParentNode) => rig.slider
 const section = (name: string) => screen.getByRole("region", { name });
 const colourBag = (over = {}) => negativePatch({ ...COLOUR_FILM, stock: "colour", ...over });
 
-/** Drag across the middle of a 400×300 image with the picker's overlay. */
-function dragAcross() {
-  const overlay = render(React.createElement(AreaOverlay, { rect: { x: 0, y: 0, w: 400, h: 300 } }));
-  const surface = overlay.getByTestId("area-surface");
-  expect(surface.style.cursor).toBe("cell");
-  vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 }));
-  fireEvent.pointerDown(surface, { clientX: 100, clientY: 60, pointerId: 1, button: 0 });
-  fireEvent.pointerMove(surface, { clientX: 300, clientY: 240, pointerId: 1 });
-  fireEvent.pointerUp(surface, { clientX: 300, clientY: 240, pointerId: 1 });
-}
+/** Drag across the middle of the image, as core's area pick hands it over. */
+const dragAcross = (rig: ReturnType<typeof fakeApi>) => act(() => rig.pickArea({ x0: 0.25, y0: 0.2, x1: 0.75, y1: 0.8 }));
 
 describe("film type", () => {
   it("starts off, with nothing but the film type and Auto", () => {
@@ -104,6 +96,27 @@ describe("rows", () => {
     expect(rig.bag()[key("base")]).toEqual([90, 90, 90]);
   });
 
+  it("shows each slider's value on its step", () => {
+    const { rig } = setup({ bag: colourBag() });
+    const exposure = rig.sliders(section("Print")).find((s) => s.label === "Print exposure");
+    expect(exposure?.value).toBe(-0.113);
+    expect(exposure?.defaultValue).toBe(-0.113);
+    expect(readNegative(rig.bag()).exposure).toBe(COLOUR_FILM.exposure);
+  });
+
+  it("groups each section's sliders tightly, with the sections spaced apart", () => {
+    const { rig, view } = setup({ bag: colourBag() });
+    for (const name of ["Film base", "Film", "Shadows colour", "Highlights white balance", "Print"]) {
+      const sliders = section(name).querySelectorAll("[data-slider]");
+      expect(sliders.length).toBeGreaterThan(0);
+      sliders.forEach((el) => expect(el.parentElement?.getAttribute("data-gap")).toBe("2"));
+    }
+    const sections = view.container.querySelectorAll("section");
+    sections.forEach((el) => expect(el.parentElement?.getAttribute("data-gap")).toBe("6"));
+    expect(screen.getByRole("status").parentElement?.getAttribute("data-gap")).toBe("6");
+    expect(labels(rig, view.container)).toHaveLength(15);
+  });
+
   it("resets a row to the film type's starting value", () => {
     const { rig } = setup({ bag: negativePatch({ ...BW_FILM, stock: "bw" }) });
     const grade = rig.sliders(section("Print")).find((s) => s.label === "Paper grade");
@@ -115,10 +128,10 @@ describe("pickers", () => {
   it("samples the film base from a rectangle on the image, read at the stage's input", async () => {
     const { rig } = setup({ bag: colourBag() });
     fireEvent.click(within(section("Film base")).getByRole("button", { name: "Pick" }));
-    expect(rig.canvasTool()).not.toBeNull();
-    dragAcross();
+    expect(rig.areaPick()).not.toBeNull();
+    dragAcross(rig);
     await flush();
-    expect(rig.canvasTool()).toBeNull();
+    expect(rig.areaPick()).toBeNull();
     const call = rig.renders.at(-1);
     expect(call?.kind).toBe("view");
     expect(call?.options).toMatchObject({ point: "decode", paramBag: MEASURE_BAG });
@@ -126,11 +139,76 @@ describe("pickers", () => {
     expect(rig.commits).toEqual(["Film Negative film base"]);
   });
 
+  it("shows a picked value on the slider's step", async () => {
+    const { rig } = setup({ bag: colourBag() });
+    fireEvent.click(within(section("Film")).getByRole("button", { name: "Pick D max" }));
+    dragAcross(rig);
+    await flush();
+    expect(rig.commits).toEqual(["Film Negative d max"]);
+    const shown = rig.sliders(section("Film")).find((s) => s.label === "D max")?.value ?? NaN;
+    expect(Number.isFinite(shown)).toBe(true);
+    expect(String(shown).split(".")[1]?.length ?? 0).toBeLessThanOrEqual(3);
+  });
+
+  it("marks the armed picker on its button, without a hint line", () => {
+    const { rig } = setup({ bag: colourBag() });
+    const button = within(section("Film base")).getByRole("button", { name: "Pick" });
+    expect(button.querySelector("[data-picker-icon]")).not.toBeNull();
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("status").textContent?.trim()).toBe("");
+    act(() => rig.cancelAreaPick());
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(rig.commits).toEqual([]);
+  });
+
+  it("reads a clicked spot", async () => {
+    const { rig } = setup({ bag: colourBag() });
+    fireEvent.click(within(section("Film base")).getByRole("button", { name: "Pick" }));
+    act(() => rig.pickArea({ x: 0.5, y: 0.5 }));
+    await flush();
+    readNegative(rig.bag()).base.forEach((v, c) => expect(v).toBeCloseTo(NEGATIVE[c] * 100, 4));
+    expect(rig.commits).toEqual(["Film Negative film base"]);
+  });
+
+  it("lets the area pick go when its armed button is pressed again", () => {
+    const { rig } = setup({ bag: colourBag() });
+    const button = within(section("Film base")).getByRole("button", { name: "Pick" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(rig.areaPick()).toBeNull();
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("moves the area pick to another picker", async () => {
+    const { rig } = setup({ bag: colourBag() });
+    const base = within(section("Film base")).getByRole("button", { name: "Pick" });
+    const dmax = within(section("Film")).getByRole("button", { name: "Pick D max" });
+    fireEvent.click(base);
+    fireEvent.click(dmax);
+    expect(base.getAttribute("aria-pressed")).toBe("false");
+    expect(dmax.getAttribute("aria-pressed")).toBe("true");
+    dragAcross(rig);
+    await flush();
+    expect(rig.commits).toEqual(["Film Negative d max"]);
+  });
+
+  it("shows loading dots while reading a pick, then the result", async () => {
+    const { rig } = setup({ bag: colourBag() });
+    fireEvent.click(within(section("Film base")).getByRole("button", { name: "Pick" }));
+    dragAcross(rig);
+    const status = screen.getByRole("status");
+    expect(status.querySelector("[data-loading-dots]")?.textContent).toBe("Reading");
+    await flush();
+    expect(status.querySelector("[data-loading-dots]")).toBeNull();
+    expect(status.textContent).not.toBe("");
+  });
+
   it("offers a picker for D max, Scan bias, both colours, Paper black and Print exposure", () => {
     setup({ bag: colourBag() });
     expect(within(section("Film")).getAllByRole("button", { name: /^Pick/ }).map((b) => b.getAttribute("title"))).toEqual([
-      "Pick D max: the densest part of the film (Esc cancels)",
-      "Pick Scan bias: the thinnest part of the film (Esc cancels)",
+      "Pick D max: drag over or click the densest part of the film (Esc cancels)",
+      "Pick Scan bias: drag over or click the thinnest part of the film (Esc cancels)",
     ]);
     expect(within(section("Shadows colour")).getByRole("button", { name: "Pick" })).toBeTruthy();
     expect(within(section("Highlights white balance")).getByRole("button", { name: "Pick" })).toBeTruthy();
@@ -141,10 +219,23 @@ describe("pickers", () => {
     const { rig } = setup({ bag: colourBag() });
     rig.setRender(() => null);
     fireEvent.click(within(section("Film base")).getByRole("button", { name: "Pick" }));
-    dragAcross();
+    dragAcross(rig);
     await flush();
     expect(rig.commits).toEqual([]);
     expect(screen.getByRole("status").textContent).toMatch(/no float render targets/);
+  });
+
+  it("keeps the status line's room while it is empty, so the panel doesn't jump when a result shows", () => {
+    setup({ bag: colourBag() });
+    expect(screen.getByRole("status").textContent).toBe(" ");
+  });
+
+  it("sets the status line in the kit's muted text at the controls' size", () => {
+    setup({ bag: colourBag() });
+    const status = screen.getByRole("status");
+    expect(status.getAttribute("data-text-tone")).toBe("muted");
+    expect(status.getAttribute("data-text-size")).toBe("sm");
+    expect(status.style.fontSize).toBe("");
   });
 });
 
@@ -158,7 +249,9 @@ describe("Auto", () => {
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Auto" }));
+    expect(screen.getByRole("status").querySelector("[data-loading-dots]")).not.toBeNull();
     await flush();
+    expect(screen.getByRole("status").querySelector("[data-loading-dots]")).toBeNull();
     const call = rig.renders.at(-1);
     expect(call?.kind).toBe("photo");
     expect(call?.options).toMatchObject({ point: "decode", paramBag: MEASURE_BAG });
@@ -180,5 +273,74 @@ describe("reset", () => {
     act(() => rig.panels[0].onReset?.());
     expect(readNegative(rig.bag())).toEqual(DEFAULT_NEGATIVE);
     expect(rig.commits).toEqual(["Film Negative reset"]);
+  });
+});
+
+describe("panel body", () => {
+  it("takes its inset from core's Panel, as core panels do, not padding of its own", () => {
+    const { view } = setup({ bag: colourBag() });
+    const body = view.container.querySelector('[data-panel="Film Negative"]');
+    expect(body).not.toBeNull();
+    const stack = body?.firstElementChild;
+    expect(stack?.getAttribute("data-gap")).toBe("6");
+    expect((stack as HTMLElement | null)?.style.padding).toBe("");
+  });
+});
+
+describe("status line", () => {
+  const AUTO_FRAME = () =>
+    floatFrame(60, 40, (x) => {
+      const t = 0.02 + (0.5 * x) / 59;
+      return [t, t * 0.45, t * 0.22];
+    });
+
+  async function autoDone(options: RigOptions = {}) {
+    const ctx = setup(options);
+    ctx.rig.setRender(AUTO_FRAME);
+    fireEvent.click(screen.getByRole("button", { name: "Auto" }));
+    await flush();
+    expect(screen.getByRole("status").textContent).toMatch(/^Fitted/);
+    return ctx;
+  }
+
+  const shown = () => screen.getByRole("status").textContent;
+
+  it("clears when Auto is undone", async () => {
+    const before = negativePatch(DEFAULT_NEGATIVE);
+    const { rig } = await autoDone({ bag: before });
+    act(() => rig.develop.setState({ paramBag: { ...before } }));
+    expect(shown()).toBe(" ");
+  });
+
+  it("clears when the film type is turned off", async () => {
+    await autoDone();
+    fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+    expect(shown()).toBe(" ");
+  });
+
+  it("clears on Reset to defaults", async () => {
+    const { rig } = await autoDone();
+    act(() => rig.panels[0].onReset?.());
+    expect(shown()).toBe(" ");
+  });
+
+  it("clears when a slider moves", async () => {
+    const { rig } = await autoDone();
+    act(() => rig.sliders(section("Print")).find((s) => s.label === "Paper grade")?.onChange(5));
+    expect(shown()).toBe(" ");
+  });
+
+  it("clears when another photo opens", async () => {
+    const { rig } = await autoDone();
+    act(() => rig.develop.setState({ photoId: "photo-2" }));
+    expect(shown()).toBe(" ");
+  });
+
+  it("keeps a failure's reason while nothing changes", async () => {
+    const { rig } = setup({ bag: colourBag() });
+    rig.setRender(() => null);
+    fireEvent.click(screen.getByRole("button", { name: "Auto" }));
+    await flush();
+    expect(shown()).toMatch(/no float render targets/);
   });
 });

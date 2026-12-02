@@ -1,7 +1,7 @@
 //#region src/model.ts
 var e = {
 	base: {
-		min: .001,
+		min: .01,
 		max: 150,
 		step: .01
 	},
@@ -96,16 +96,19 @@ var e = {
 	.2126,
 	.7152,
 	.0722
-], s = (e, t) => Math.min(t.max, Math.max(t.min, e)), c = (e, t, n) => Number.isFinite(e) ? s(e, n) : t, l = (e, t, n) => [
-	c(e[0], t[0], n),
-	c(e[1], t[1], n),
-	c(e[2], t[2], n)
-], u = (e) => [
+], s = (e, t) => Math.min(t.max, Math.max(t.min, e)), c = (e, t) => {
+	let n = (String(t.step).split(".")[1] ?? "").length;
+	return Number((Math.round(e / t.step) * t.step).toFixed(n));
+}, l = (e, t, n) => Number.isFinite(e) ? s(e, n) : t, u = (e, t, n) => [
+	l(e[0], t[0], n),
+	l(e[1], t[1], n),
+	l(e[2], t[2], n)
+], d = (e) => [
 	e(0),
 	e(1),
 	e(2)
 ];
-function d(e, t) {
+function f(e, t) {
 	if (e !== "bw") return t;
 	let n = o[0] * t[0] + o[1] * t[1] + o[2] * t[2];
 	return [
@@ -114,98 +117,98 @@ function d(e, t) {
 		n
 	];
 }
-var f = (e) => u((t) => (e.stock === "bw" ? e.base[0] : e.base[t]) / 100), p = (e, t) => {
-	let n = f(e);
-	return u((e) => Math.log10(n[e] / Math.max(t[e], a)));
-}, m = (t, n) => ({ base: l(n.map((e) => e * 100), t.base, e.base) }), h = (t, n) => ({ dmax: c(Math.max(...p(t, n)), t.dmax, e.dmax) }), g = (t, n) => ({ offset: c(Math.min(...p(t, n)) / t.dmax, t.offset, e.offset) });
-function _(t, n) {
-	let r = p(t, n).map((e) => e / t.dmax), i = Math.min(...r);
-	return { low: l(r.map((e) => i / e), t.low, e.low) };
-}
-function ee(t, n) {
-	let r = p(t, n), i = u((e) => Math.abs(-1 / (t.offset * t.low[e] - r[e] / t.dmax))), a = Math.min(...i);
-	return { high: l(i.map((e) => e / a), t.high, e.high) };
-}
+var p = (e) => d((t) => (e.stock === "bw" ? e.base[0] : e.base[t]) / 100), m = (e, t) => {
+	let n = p(e);
+	return d((e) => Math.log10(n[e] / Math.max(t[e], a)));
+}, h = (t, n) => ({ base: u(n.map((e) => e * 100), t.base, e.base) }), g = (t, n) => ({ dmax: l(Math.max(...m(t, n)), t.dmax, e.dmax) }), _ = (t, n) => ({ offset: l(Math.min(...m(t, n)) / t.dmax, t.offset, e.offset) });
 function v(t, n) {
-	let r = p(t, n), i = u((e) => .1 - (1 - 10 ** (-r[e] * t.high[e] / t.dmax + t.low[e] * t.offset * t.high[e])));
-	return { black: c(Math.max(...i) * 100, t.black, e.black) };
+	let r = m(t, n).map((e) => e / t.dmax), i = Math.min(...r);
+	return { low: u(r.map((e) => i / e), t.low, e.low) };
 }
 function y(t, n) {
-	let r = p(t, n), i = t.black / 100, a = u((e) => .96 / (1 - 10 ** (-r[e] * t.high[e] / t.dmax + t.low[e] * t.offset) + i));
-	return { exposure: c(Math.log2(Math.max(Math.min(...a), 2 ** e.exposure.min)), t.exposure, e.exposure) };
+	let r = m(t, n), i = d((e) => Math.abs(-1 / (t.offset * t.low[e] - r[e] / t.dmax))), a = Math.min(...i);
+	return { high: u(i.map((e) => e / a), t.high, e.high) };
 }
-function te(t, n) {
-	let r = p(t, n.thin).map((e) => e / t.dmax), i = p(t, n.dense).map((e) => e / t.dmax), a = r.map((e, t) => i[t] - e);
+function b(t, n) {
+	let r = m(t, n), i = d((e) => .1 - (1 - 10 ** (-r[e] * t.high[e] / t.dmax + t.low[e] * t.offset * t.high[e])));
+	return { black: l(Math.max(...i) * 100, t.black, e.black) };
+}
+function x(t, n) {
+	let r = m(t, n), i = t.black / 100, a = d((e) => .96 / (1 - 10 ** (-r[e] * t.high[e] / t.dmax + t.low[e] * t.offset) + i));
+	return { exposure: l(Math.log2(Math.max(Math.min(...a), 2 ** e.exposure.min)), t.exposure, e.exposure) };
+}
+function ee(t, n) {
+	let r = m(t, n.thin).map((e) => e / t.dmax), i = m(t, n.dense).map((e) => e / t.dmax), a = r.map((e, t) => i[t] - e);
 	if (a.some((e) => !(e > 0)) || !(t.offset > 0)) return null;
-	let o = Math.max(...a), s = a.map((e) => o / e), c = s.map((e, t) => e * r[t]), u = c.indexOf(Math.min(...c)), d = s[u] * t.offset - c[u], f = s.map((e, n) => (d + c[n]) / (e * t.offset));
+	let o = Math.max(...a), s = a.map((e) => o / e), c = s.map((e, t) => e * r[t]), l = c.indexOf(Math.min(...c)), d = s[l] * t.offset - c[l], f = s.map((e, n) => (d + c[n]) / (e * t.offset));
 	return {
-		high: l(s, t.high, e.high),
-		low: l(f, t.low, e.low)
+		high: u(s, t.high, e.high),
+		low: u(f, t.low, e.low)
 	};
 }
-function ne(e, t) {
+function te(e, t) {
 	let n = {
 		...e,
 		stock: e.stock === "off" ? "colour" : e.stock
 	};
 	t.base && (n = {
 		...n,
-		...m(n, t.base)
+		...h(n, t.base)
 	}), n = {
 		...n,
-		...h(n, t.dense)
+		...g(n, t.dense)
 	}, n = {
 		...n,
-		...g(n, t.thin)
+		..._(n, t.thin)
 	};
-	let r = te(n, t);
+	let r = ee(n, t);
 	return r ? n = {
 		...n,
 		...r
 	} : (n = {
 		...n,
-		..._(n, t.thin)
+		...v(n, t.thin)
 	}, n = {
 		...n,
-		...ee(n, t.dense)
+		...y(n, t.dense)
 	}), n = {
 		...n,
-		...v(n, t.thin)
+		...b(n, t.thin)
 	}, {
 		...n,
-		...y(n, t.dense)
+		...x(n, t.dense)
 	};
 }
-var re = (e) => {
+var ne = (e) => {
 	let t = i(e.stock).base;
 	return e.base.every((e, n) => e === t[n]);
-}, b = "film-negative", x = `${b}.invert`, S = (e) => `${x}.${e}`, C = {
+}, S = "film-negative", C = `${S}.invert`, w = (e) => `${C}.${e}`, T = {
 	off: 0,
 	colour: 1,
 	bw: 2
-}, ie = [
+}, re = [
 	"off",
 	"colour",
 	"bw"
-], ae = [
+], ie = [
 	"base",
 	"low",
 	"high"
-], oe = [
+], ae = [
 	"dmax",
 	"offset",
 	"black",
 	"grade",
 	"gloss",
 	"exposure"
-], se = 3, ce = { [S("stock")]: se }, w = (e) => typeof e == "number" && Number.isFinite(e);
-function T(t, n) {
-	let i = t[S(n)];
-	return w(i) ? s(i, e[n]) : r[n];
+], oe = 3, se = { [w("stock")]: oe }, E = (e) => typeof e == "number" && Number.isFinite(e);
+function D(t, n) {
+	let i = t[w(n)];
+	return E(i) ? s(i, e[n]) : r[n];
 }
-function E(t, n) {
-	let i = t[S(n)];
-	if (!Array.isArray(i) || i.length !== 3 || !i.every(w)) return r[n];
+function O(t, n) {
+	let i = t[w(n)];
+	if (!Array.isArray(i) || i.length !== 3 || !i.every(E)) return r[n];
 	let a = e[n];
 	return [
 		s(i[0], a),
@@ -213,55 +216,55 @@ function E(t, n) {
 		s(i[2], a)
 	];
 }
-function le(e) {
-	let t = e[S("stock")];
-	return ie.find((e) => C[e] === t) ?? r.stock;
+function ce(e) {
+	let t = e[w("stock")];
+	return re.find((e) => T[e] === t) ?? r.stock;
 }
-function D(e) {
+function k(e) {
 	return {
-		stock: le(e),
-		base: E(e, "base"),
-		dmax: T(e, "dmax"),
-		offset: T(e, "offset"),
-		low: E(e, "low"),
-		high: E(e, "high"),
-		black: T(e, "black"),
-		grade: T(e, "grade"),
-		gloss: T(e, "gloss"),
-		exposure: T(e, "exposure")
+		stock: ce(e),
+		base: O(e, "base"),
+		dmax: D(e, "dmax"),
+		offset: D(e, "offset"),
+		low: O(e, "low"),
+		high: O(e, "high"),
+		black: D(e, "black"),
+		grade: D(e, "grade"),
+		gloss: D(e, "gloss"),
+		exposure: D(e, "exposure")
 	};
 }
-function O(e) {
+function A(e) {
 	let t = {};
-	e.stock !== void 0 && (t[S("stock")] = C[e.stock]);
+	e.stock !== void 0 && (t[w("stock")] = T[e.stock]);
+	for (let n of ie) {
+		let r = e[n];
+		r !== void 0 && (t[w(n)] = [...r]);
+	}
 	for (let n of ae) {
 		let r = e[n];
-		r !== void 0 && (t[S(n)] = [...r]);
-	}
-	for (let n of oe) {
-		let r = e[n];
-		r !== void 0 && (t[S(n)] = r);
+		r !== void 0 && (t[w(n)] = r);
 	}
 	return t;
 }
 //#endregion
 //#region src/metering.ts
-var ue = .01, de = .1, fe = .999, pe = .005, me = .995, k = (e) => e.width < 2 && e.height < 2, A = (e, t, n, r) => {
+var le = .01, ue = .1, de = .999, fe = .005, pe = .995, j = (e) => e.width < 2 && e.height < 2, M = (e, t, n, r) => {
 	let i = 4 * (n * e.width + t);
-	return d(r, [
+	return f(r, [
 		e.data[i],
 		e.data[i + 1],
 		e.data[i + 2]
 	]);
-}, j = (e, t) => Math.min(e.width - 1, Math.max(0, Math.floor(t * e.width))), M = (e, t) => Math.min(e.height - 1, Math.max(0, Math.floor(t * e.height)));
-function he(e, t) {
+}, N = (e, t) => Math.min(e.width - 1, Math.max(0, Math.floor(t * e.width))), P = (e, t) => Math.min(e.height - 1, Math.max(0, Math.floor(t * e.height)));
+function me(e, t) {
 	if ("x0" in t) return {
-		x0: j(e, Math.min(t.x0, t.x1)),
-		y0: M(e, Math.min(t.y0, t.y1)),
-		x1: j(e, Math.max(t.x0, t.x1)),
-		y1: M(e, Math.max(t.y0, t.y1))
+		x0: N(e, Math.min(t.x0, t.x1)),
+		y0: P(e, Math.min(t.y0, t.y1)),
+		x1: N(e, Math.max(t.x0, t.x1)),
+		y1: P(e, Math.max(t.y0, t.y1))
 	};
-	let n = Math.max(2, Math.floor(ue * Math.max(e.width, e.height))), r = j(e, t.x), i = M(e, t.y);
+	let n = Math.max(2, Math.floor(le * Math.max(e.width, e.height))), r = N(e, t.x), i = P(e, t.y);
 	return {
 		x0: Math.max(0, r - n),
 		y0: Math.max(0, i - n),
@@ -269,10 +272,10 @@ function he(e, t) {
 		y1: Math.min(e.height - 1, i + n)
 	};
 }
-var ge = (e) => "x0" in e ? Math.max(e.x0, e.x1) < 0 || Math.min(e.x0, e.x1) > 1 || Math.max(e.y0, e.y1) < 0 || Math.min(e.y0, e.y1) > 1 : e.x < 0 || e.x > 1 || e.y < 0 || e.y > 1;
-function _e(e, t, n) {
-	if (k(e) || ge(t)) return null;
-	let r = he(e, t), i = [
+var he = (e) => "x0" in e ? Math.max(e.x0, e.x1) < 0 || Math.min(e.x0, e.x1) > 1 || Math.max(e.y0, e.y1) < 0 || Math.min(e.y0, e.y1) > 1 : e.x < 0 || e.x > 1 || e.y < 0 || e.y > 1;
+function ge(e, t, n) {
+	if (j(e) || he(t)) return null;
+	let r = me(e, t), i = [
 		0,
 		0,
 		0
@@ -286,7 +289,7 @@ function _e(e, t, n) {
 		-Infinity
 	], s = 0;
 	for (let t = r.y0; t <= r.y1; t++) for (let c = r.x0; c <= r.x1; c++) {
-		let r = A(e, c, t, n);
+		let r = M(e, c, t, n);
 		for (let e = 0; e < 3; e++) i[e] += r[e], a[e] = Math.min(a[e], r[e]), o[e] = Math.max(o[e], r[e]);
 		s++;
 	}
@@ -308,7 +311,7 @@ function _e(e, t, n) {
 		]
 	};
 }
-function N(e, t) {
+function F(e, t) {
 	let n = (e) => e[Math.min(e.length - 1, Math.max(0, Math.round(t * (e.length - 1))))];
 	return [
 		n(e[0]),
@@ -316,109 +319,109 @@ function N(e, t) {
 		n(e[2])
 	];
 }
-function P(e, t, n) {
+function I(e, t, n) {
 	let r = Math.floor(n * e.width), i = Math.floor(n * e.height), a = Math.max(r + 1, e.width - r), o = Math.max(i + 1, e.height - i), s = [
 		0,
 		1,
 		2
 	].map(() => new Float32Array((a - r) * (o - i))), c = 0;
 	for (let n = i; n < o; n++) for (let i = r; i < a; i++, c++) {
-		let r = A(e, i, n, t);
+		let r = M(e, i, n, t);
 		s[0][c] = r[0], s[1][c] = r[1], s[2][c] = r[2];
 	}
 	for (let e of s) e.sort();
 	return s;
 }
-function ve(e, t) {
-	if (k(e)) return null;
-	let n = P(e, t, de);
+function _e(e, t) {
+	if (j(e)) return null;
+	let n = I(e, t, ue);
 	return {
-		base: N(P(e, t, 0), fe),
-		dense: N(n, pe),
-		thin: N(n, me)
+		base: F(I(e, t, 0), de),
+		dense: F(n, fe),
+		thin: F(n, pe)
 	};
 }
 //#endregion
 //#region src/rt.ts
-var F, I;
-function ye(e) {
-	I = e, F = e.react;
+var L, R;
+function ve(e) {
+	R = e, L = e.react;
 }
 //#endregion
 //#region src/measure.ts
-var L = {
+var z = {
 	base: {
 		name: "Film base",
 		over: "bare film, such as the rebate between frames",
 		reads: "mean",
-		apply: m
+		apply: h
 	},
 	dmax: {
 		name: "D max",
 		over: "the densest part of the film",
 		reads: "min",
-		apply: h
+		apply: g
 	},
 	offset: {
 		name: "Scan bias",
 		over: "the thinnest part of the film",
 		reads: "max",
-		apply: g
+		apply: _
 	},
 	low: {
 		name: "Shadows colour",
 		over: "something that should print neutral black",
 		reads: "mean",
-		apply: _
+		apply: v
 	},
 	high: {
 		name: "Highlights white balance",
 		over: "something that should print neutral white",
 		reads: "mean",
-		apply: ee
+		apply: y
 	},
 	black: {
 		name: "Paper black",
 		over: "the thinnest part of the picture",
 		reads: "max",
-		apply: v
+		apply: b
 	},
 	exposure: {
 		name: "Print exposure",
 		over: "the densest part of the picture",
 		reads: "min",
-		apply: y
+		apply: x
 	}
-}, R = {
+}, B = {
 	point: "decode",
 	space: {
 		encoding: "linear",
 		primaries: "rec709"
 	},
-	paramBag: { ...ce }
-}, be = 1024, xe = "No photo is open.", z = "Couldn't read the photo: this graphics card has no float render targets.", B = "The photo changed before the reading finished.", Se = "That was off the image.", V = class extends Error {}, H = () => I.stores.useDevelopStore.getState();
-function U() {
-	let e = H();
-	if (!e.photoId) throw new V(xe);
+	paramBag: { ...se }
+}, ye = 1024, be = "No photo is open.", V = "Couldn't read the photo: this graphics card has no float render targets.", H = "The photo changed before the reading finished.", xe = "That was off the image.", U = class extends Error {}, W = () => R.stores.useDevelopStore.getState();
+function G() {
+	let e = W();
+	if (!e.photoId) throw new U(be);
 	return {
 		photoId: e.photoId,
-		negative: D(e.paramBag)
+		negative: k(e.paramBag)
 	};
 }
-function W(e, t) {
-	if (H().photoId !== e.photoId) throw new V(B);
-	if (!t) throw new V(z);
+function K(e, t) {
+	if (W().photoId !== e.photoId) throw new U(H);
+	if (!t) throw new U(V);
 	return t;
 }
-function G(e, t, n) {
-	if (H().photoId !== e.photoId) throw new V(B);
-	H().setDynParams(O(t)), H().commitEdit(`Film Negative ${n}`);
+function q(e, t, n) {
+	if (W().photoId !== e.photoId) throw new U(H);
+	W().setDynParams(A(t)), W().commitEdit(`Film Negative ${n}`);
 }
-async function K(e) {
+async function J(e) {
 	try {
 		return await e();
 	} catch (e) {
-		return e instanceof V ? {
+		return e instanceof U ? {
 			kind: "failed",
 			reason: e.message
 		} : (console.warn("[film-negative] reading failed:", e), {
@@ -427,29 +430,29 @@ async function K(e) {
 		});
 	}
 }
-function Ce(e, t) {
-	return K(async () => {
-		let n = U(), r = H(), i = _e(W(n, await I.develop.captureFloatFrame(r.previewParams ?? r.params, {
-			...R,
-			maxEdge: be
+function Se(e, t) {
+	return J(async () => {
+		let n = G(), r = W(), i = ge(K(n, await R.develop.captureFloatFrame(r.previewParams ?? r.params, {
+			...B,
+			maxEdge: ye
 		})), t, n.negative.stock);
-		if (!i) throw new V(Se);
-		let a = L[e];
-		return G(n, a.apply(n.negative, i[a.reads]), a.name.toLowerCase()), {
+		if (!i) throw new U(xe);
+		let a = z[e];
+		return q(n, a.apply(n.negative, i[a.reads]), a.name.toLowerCase()), {
 			kind: "done",
 			status: `${a.name} set.`
 		};
 	});
 }
-function we() {
-	return K(async () => {
-		let e = U(), t = H(), n = e.negative.stock === "off" ? "colour" : e.negative.stock, r = ve(W(e, await I.develop.renderPhotoFloatFrame(e.photoId, t.previewParams ?? t.params, R)), n);
-		if (!r) throw new V(z);
+function Ce() {
+	return J(async () => {
+		let e = G(), t = W(), n = e.negative.stock === "off" ? "colour" : e.negative.stock, r = _e(K(e, await R.develop.renderPhotoFloatFrame(e.photoId, t.previewParams ?? t.params, B)), n);
+		if (!r) throw new U(V);
 		let i = {
 			...e.negative,
 			stock: n
-		}, a = re(i);
-		return G(e, ne(i, {
+		}, a = ne(i);
+		return q(e, te(i, {
 			dense: r.dense,
 			thin: r.thin,
 			...a ? { base: r.base } : {}
@@ -461,7 +464,7 @@ function we() {
 }
 //#endregion
 //#region src/Panel.tsx
-var q = [
+var Y = [
 	{
 		value: "off",
 		label: "Off"
@@ -474,194 +477,128 @@ var q = [
 		value: "bw",
 		label: "B&W"
 	}
-], Te = [
+], we = [
 	"Red",
 	"Green",
 	"Blue"
-], J = {
+], Te = "\xA0", X = {
 	dmax: "D max",
 	offset: "Scan bias",
 	black: "Paper black",
 	grade: "Paper grade",
 	gloss: "Paper gloss",
 	exposure: "Print exposure"
-}, Ee = (e) => `Film Negative ${e.toLowerCase()}`, De = (e, t, n) => [
+}, Ee = (e) => `Film Negative ${e.toLowerCase()}`, De = (e, t) => `${e ?? ""}|${JSON.stringify(t)}`, Oe = (e, t, n) => [
 	t === 0 ? n : e[0],
 	t === 1 ? n : e[1],
 	t === 2 ? n : e[2]
 ];
-function Oe() {
-	let e = I.develop.useParamScope(), { AutoButton: t } = I.components, { SegmentedControl: n, Stack: r, tokens: a } = I.ui, o = I.stores.useDevelopStore((e) => e.photoId !== null), s = D(e.getParams()), [c, l] = F.useState(""), [u, d] = F.useState(null), f = I.develop.useCanvasToolHeld();
-	F.useEffect(() => {
-		f || d(null);
-	}, [f]);
-	let p = F.useCallback((e) => l(e.kind === "done" ? e.status : e.reason), []), m = (t) => {
-		if (t === s.stock) return;
-		let n = s.stock === "off" && t !== "off" ? {
+function ke() {
+	let e = R.develop.useParamScope(), { AutoButton: t, Panel: n } = R.components, { LoadingDots: r, SegmentedControl: a, Stack: o, Text: s } = R.ui, c = R.stores.useDevelopStore((e) => e.photoId), l = k(e.getParams()), [u, d] = L.useState(null), [f, p] = L.useState(!1), [m, h] = L.useState(null), g = R.develop.useCanvasToolHeld();
+	L.useEffect(() => {
+		g || h(null);
+	}, [g]);
+	let _ = (t) => {
+		p(!1);
+		let n = De(R.stores.useDevelopStore.getState().photoId, k(e.getParams()));
+		d({
+			text: t.kind === "done" ? t.status : t.reason,
+			at: n
+		});
+	}, v = u && u.at === De(c, l) ? u.text : "", y = (t) => {
+		if (t === l.stock) return;
+		let n = l.stock === "off" && t !== "off" ? {
 			...i(t),
 			stock: t
 		} : { stock: t };
-		e.setParams(O(n)), e.commit("Film Negative film type");
-	}, h = (e) => {
-		u === e ? (je(), d(null), l("")) : (d(e), l(`${L[e].name}: drag over ${L[e].over}, or click it. Esc cancels.`), Ae((t) => {
-			d(null), l("Reading…"), Ce(e, t).then(p);
-		}, () => {
-			d(null), l("");
-		}));
-	}, g = () => {
-		l("Reading…"), we().then(p);
+		e.setParams(A(n)), e.commit("Film Negative film type");
+	}, b = (e) => {
+		d(null), m === e ? (R.develop.setAreaPick(null), h(null)) : (R.develop.setAreaPick({
+			onPick: (t) => {
+				h(null), p(!0), Se(e, t).then(_);
+			},
+			onCancel: () => h((t) => t === e ? null : t)
+		}), h(e));
+	}, x = () => {
+		d(null), p(!0), Ce().then(_);
 	};
-	return /* @__PURE__ */ F.createElement("div", { style: { padding: 8 } }, /* @__PURE__ */ F.createElement(r, { gap: 6 }, /* @__PURE__ */ F.createElement(n, {
+	return /* @__PURE__ */ L.createElement(n, { title: "Film Negative" }, /* @__PURE__ */ L.createElement(o, { gap: 6 }, /* @__PURE__ */ L.createElement(a, {
 		size: "sm",
-		value: s.stock,
-		options: [...q],
-		onChange: (e) => m(q.find((t) => t.value === e)?.value ?? "off")
-	}), /* @__PURE__ */ F.createElement(t, {
+		value: l.stock,
+		options: [...Y],
+		onChange: (e) => y(Y.find((t) => t.value === e)?.value ?? "off")
+	}), /* @__PURE__ */ L.createElement(t, {
 		title: "Auto: fit the film and the print to this photo",
-		disabled: !o,
-		onClick: g
-	})), s.stock !== "off" && /* @__PURE__ */ F.createElement(ke, {
+		disabled: c === null,
+		onClick: x
+	}), l.stock !== "off" && /* @__PURE__ */ L.createElement(Ae, {
 		scope: e,
-		n: s,
-		armed: u,
-		arm: h
-	}), /* @__PURE__ */ F.createElement("div", {
+		n: l,
+		armed: m,
+		arm: b
+	}), /* @__PURE__ */ L.createElement(s, {
 		role: "status",
-		"aria-live": "polite",
-		style: {
-			color: a.textMuted,
-			fontSize: 11,
-			minHeight: 14,
-			marginTop: 4
-		}
-	}, c));
+		tone: "muted"
+	}, f ? /* @__PURE__ */ L.createElement(r, { label: "Reading" }) : v || Te)));
 }
-function ke({ scope: t, n, armed: r, arm: a }) {
-	let { Slider: o } = I.components, { Button: s, Row: c, Section: l } = I.ui, u = i(n.stock), d = n.stock === "bw", f = (e, t = "Pick") => /* @__PURE__ */ F.createElement(s, {
+function Ae({ scope: t, n, armed: r, arm: a }) {
+	let { PickerIcon: o, Slider: s } = R.components, { Button: l, Row: u, Section: d, Stack: f } = R.ui, p = i(n.stock), m = n.stock === "bw", h = (e, t = "Pick") => /* @__PURE__ */ L.createElement(l, {
 		key: e,
 		size: "sm",
 		active: r === e,
 		"aria-pressed": r === e,
-		title: `Pick ${L[e].name}: ${L[e].over} (Esc cancels)`,
+		title: `Pick ${z[e].name}: drag over or click ${z[e].over} (Esc cancels)`,
 		onClick: () => a(e)
-	}, t), p = (e, n, r, i, a, s) => /* @__PURE__ */ F.createElement(o, {
+	}, /* @__PURE__ */ L.createElement(u, {
+		gap: 4,
+		align: "center"
+	}, /* @__PURE__ */ L.createElement(o, { size: 12 }), t)), g = (e, n, r, i, a, o) => /* @__PURE__ */ L.createElement(s, {
 		key: e,
 		label: e,
-		value: n,
+		value: c(n, r),
 		min: r.min,
 		max: r.max,
 		step: r.step,
-		defaultValue: i,
-		onChange: (e) => t.setParams(O(a(e))),
-		onCommit: () => t.commit(Ee(s))
-	}), m = (t) => p(J[t], n[t], e[t], u[t], (e) => ({ [t]: e }), J[t]), h = (t, r) => Te.map((i, a) => p(i, n[t][a], e[t], u[t][a], (e) => ({ [t]: De(n[t], a, e) }), r));
-	return /* @__PURE__ */ F.createElement(F.Fragment, null, /* @__PURE__ */ F.createElement(l, {
+		defaultValue: c(i, r),
+		onChange: (e) => t.setParams(A(a(e))),
+		onCommit: () => t.commit(Ee(o))
+	}), _ = (t) => g(X[t], n[t], e[t], p[t], (e) => ({ [t]: e }), X[t]), v = (t, r) => we.map((i, a) => g(i, n[t][a], e[t], p[t][a], (e) => ({ [t]: Oe(n[t], a, e) }), r));
+	return /* @__PURE__ */ L.createElement(L.Fragment, null, /* @__PURE__ */ L.createElement(d, {
 		title: "Film base",
-		right: f("base")
-	}, d ? p("Density", n.base[0], e.base, u.base[0], (e) => ({ base: [
+		right: h("base")
+	}, /* @__PURE__ */ L.createElement(f, { gap: 2 }, m ? g("Density", n.base[0], e.base, p.base[0], (e) => ({ base: [
 		e,
 		e,
 		e
-	] }), "Film base") : h("base", "Film base")), /* @__PURE__ */ F.createElement(l, { title: "Film" }, m("dmax"), m("offset"), /* @__PURE__ */ F.createElement(c, { gap: 6 }, f("dmax", "Pick D max"), f("offset", "Pick Scan bias"))), !d && /* @__PURE__ */ F.createElement(F.Fragment, null, /* @__PURE__ */ F.createElement(l, {
+	] }), "Film base") : v("base", "Film base"))), /* @__PURE__ */ L.createElement(d, { title: "Film" }, /* @__PURE__ */ L.createElement(f, { gap: 2 }, _("dmax"), _("offset")), /* @__PURE__ */ L.createElement(u, { gap: 6 }, h("dmax", "Pick D max"), h("offset", "Pick Scan bias"))), !m && /* @__PURE__ */ L.createElement(L.Fragment, null, /* @__PURE__ */ L.createElement(d, {
 		title: "Shadows colour",
-		right: f("low")
-	}, h("low", "Shadows colour")), /* @__PURE__ */ F.createElement(l, {
+		right: h("low")
+	}, /* @__PURE__ */ L.createElement(f, { gap: 2 }, v("low", "Shadows colour"))), /* @__PURE__ */ L.createElement(d, {
 		title: "Highlights white balance",
-		right: f("high")
-	}, h("high", "Highlights white balance"))), /* @__PURE__ */ F.createElement(l, { title: "Print" }, m("black"), m("grade"), m("gloss"), m("exposure"), /* @__PURE__ */ F.createElement(c, { gap: 6 }, f("black", "Pick Paper black"), f("exposure", "Pick Print exposure"))));
-}
-var Y = null;
-function Ae(e, t) {
-	Y?.cancel(), Y = {
-		pick: e,
-		cancel: t
-	}, I.develop.setCanvasTool({
-		overlay: Ne,
-		onEscape: () => {
-			Y?.cancel(), Y = null;
-		}
-	});
-}
-function je() {
-	Y = null, I.develop.setCanvasTool(null);
-}
-var Me = 4;
-function Ne({ rect: e }) {
-	let { tokens: t } = I.ui, [n, r] = F.useState(null), i = (t) => {
-		let n = I.develop.framePoint(t.currentTarget, t.clientX, t.clientY);
-		return {
-			x: (n.x - e.x) / e.w,
-			y: (n.y - e.y) / e.h
-		};
-	}, a = (e) => {
-		if (!n) return;
-		let t = i(e), a = Math.hypot(e.clientX - n.startX, e.clientY - n.startY) >= Me ? {
-			x0: n.from.x,
-			y0: n.from.y,
-			x1: t.x,
-			y1: t.y
-		} : n.from;
-		r(null);
-		let o = Y;
-		Y = null, I.develop.setCanvasTool(null), o?.pick(a);
-	}, o = n && {
-		left: e.x + Math.min(n.from.x, n.to.x) * e.w,
-		top: e.y + Math.min(n.from.y, n.to.y) * e.h,
-		width: Math.abs(n.to.x - n.from.x) * e.w,
-		height: Math.abs(n.to.y - n.from.y) * e.h
-	};
-	return /* @__PURE__ */ F.createElement("div", {
-		"data-testid": "area-surface",
-		style: {
-			position: "absolute",
-			inset: 0,
-			cursor: I.cursors.resolve("pick"),
-			pointerEvents: "auto"
-		},
-		onPointerDown: (e) => {
-			if (e.button !== 0) return;
-			e.currentTarget.setPointerCapture?.(e.pointerId);
-			let t = i(e);
-			r({
-				from: t,
-				to: t,
-				startX: e.clientX,
-				startY: e.clientY
-			});
-		},
-		onPointerMove: (e) => n && r({
-			...n,
-			to: i(e)
-		}),
-		onPointerUp: a
-	}, o && /* @__PURE__ */ F.createElement("div", { style: {
-		position: "absolute",
-		...o,
-		border: `1px solid ${t.accent}`,
-		pointerEvents: "none"
-	} }));
+		right: h("high")
+	}, /* @__PURE__ */ L.createElement(f, { gap: 2 }, v("high", "Highlights white balance")))), /* @__PURE__ */ L.createElement(d, { title: "Print" }, /* @__PURE__ */ L.createElement(f, { gap: 2 }, _("black"), _("grade"), _("gloss"), _("exposure")), /* @__PURE__ */ L.createElement(u, { gap: 6 }, h("black", "Pick Paper black"), h("exposure", "Pick Print exposure"))));
 }
 //#endregion
 //#region src/stage.ts
-var Pe = "\nif (stock == 1 || stock == 2) {\n  vec3 fnIn = stock == 2 ? vec3(dot(lin, vec3(0.2126, 0.7152, 0.0722))) : lin;\n  vec3 fnBase = (stock == 2 ? vec3(base.r) : base) / 100.0;\n  vec3 fnDensity = log2(max(fnIn, vec3(2.3283064365386963e-10)) / fnBase) * 0.30102999566398120;\n  vec3 fnCorrected = high / dmax * fnDensity + high * offset * low;\n  vec3 fnPrint = pow(max(exp2(exposure) * (1.0 + black / 100.0 - exp2(fnCorrected * 3.32192809488736235)), vec3(0.0)), vec3(grade));\n  float fnGloss = gloss / 100.0;\n  float fnRoll = max(1.0 - fnGloss, 1e-6);\n  vec3 fnSoft = fnGloss + (1.0 - exp(-(fnPrint - fnGloss) / fnRoll)) * fnRoll;\n  lin = mix(fnPrint, fnSoft, greaterThan(fnPrint, vec3(fnGloss)));\n}", X = r, Z = (t, n, r) => ({
+var je = "\nif (stock == 1 || stock == 2) {\n  vec3 fnIn = stock == 2 ? vec3(dot(lin, vec3(0.2126, 0.7152, 0.0722))) : lin;\n  vec3 fnBase = (stock == 2 ? vec3(base.r) : base) / 100.0;\n  vec3 fnDensity = log2(max(fnIn, vec3(2.3283064365386963e-10)) / fnBase) * 0.30102999566398120;\n  vec3 fnCorrected = high / dmax * fnDensity + high * offset * low;\n  vec3 fnPrint = pow(max(exp2(exposure) * (1.0 + black / 100.0 - exp2(fnCorrected * 3.32192809488736235)), vec3(0.0)), vec3(grade));\n  float fnGloss = gloss / 100.0;\n  float fnRoll = max(1.0 - fnGloss, 1e-6);\n  vec3 fnSoft = fnGloss + (1.0 - exp(-(fnPrint - fnGloss) / fnRoll)) * fnRoll;\n  lin = mix(fnPrint, fnSoft, greaterThan(fnPrint, vec3(fnGloss)));\n}", Z = r, Q = (t, n, r) => ({
 	key: t,
 	glslType: "float",
 	default: r,
 	range: e[t],
 	label: n
-}), Q = (e, t) => ({
+}), $ = (e, t) => ({
 	key: e,
 	glslType: "vec3",
-	default: [...X[e]],
+	default: [...Z[e]],
 	label: t
 });
-function Fe() {
+function Me() {
 	return {
-		id: x,
+		id: C,
 		name: "Film Negative",
 		phase: "decode",
 		priority: 900,
-		glsl: Pe.trimStart(),
+		glsl: je.trimStart(),
 		uniforms: [
 			{
 				key: "stock",
@@ -669,15 +606,15 @@ function Fe() {
 				default: 0,
 				label: "Film type"
 			},
-			Q("base", "Film base"),
-			Z("dmax", "D max", X.dmax),
-			Z("offset", "Scan bias", X.offset),
-			Q("low", "Shadows colour"),
-			Q("high", "Highlights white balance"),
-			Z("black", "Paper black", X.black),
-			Z("grade", "Paper grade", X.grade),
-			Z("gloss", "Paper gloss", X.gloss),
-			Z("exposure", "Print exposure", X.exposure)
+			$("base", "Film base"),
+			Q("dmax", "D max", Z.dmax),
+			Q("offset", "Scan bias", Z.offset),
+			$("low", "Shadows colour"),
+			$("high", "Highlights white balance"),
+			Q("black", "Paper black", Z.black),
+			Q("grade", "Paper grade", Z.grade),
+			Q("gloss", "Paper gloss", Z.gloss),
+			Q("exposure", "Print exposure", Z.exposure)
 		],
 		dormantWhen: { stock: 0 },
 		plainSource: !0
@@ -685,12 +622,12 @@ function Fe() {
 }
 //#endregion
 //#region src/index.tsx
-var $ = `${b}.panel`;
-function Ie(e) {
-	ye(e), e.registerProcessingStage(Fe()), e.registerPanel({
-		id: $,
+var Ne = `${S}.panel`;
+function Pe(e) {
+	ve(e), e.registerProcessingStage(Me()), e.registerPanel({
+		id: Ne,
 		title: "Film Negative",
-		component: Oe,
+		component: ke,
 		defaultDock: {
 			module: "develop",
 			direction: "right",
@@ -699,11 +636,11 @@ function Ie(e) {
 		modules: ["develop"],
 		onReset: () => {
 			let t = e.stores.useDevelopStore.getState();
-			t.setDynParams(O(r)), t.commitEdit("Film Negative reset");
+			t.setDynParams(A(r)), t.commitEdit("Film Negative reset");
 		}
 	});
 }
 //#endregion
-export { $ as PANEL_ID, Ie as activate };
+export { Ne as PANEL_ID, Pe as activate };
 
 //# sourceMappingURL=index.js.map
