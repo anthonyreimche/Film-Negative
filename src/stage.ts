@@ -47,7 +47,7 @@ export function invertStage(): ProcessingStageContribution {
     priority: 900,
     glsl: INVERT_GLSL.trimStart(),
     uniforms: [
-      { key: "stock", glslType: "int", default: 0, label: "Film type" },
+      { key: "stock", glslType: "int", default: 0, label: "Film type", display: { options: ["Off", "Colour", "B&W"] } },
       vec3("base", "Film base"),
       float("dmax", "D max", n.dmax),
       float("offset", "Scan bias", n.offset),

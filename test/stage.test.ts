@@ -21,6 +21,7 @@ describe("invertStage", () => {
 
   it("declares one uniform per value, with the defaults and ranges the panel uses", () => {
     expect(stage.uniforms.map((u) => u.key)).toEqual([...KEYS]);
+    expect(stage.uniforms.find((u) => u.key === "stock")?.display).toEqual({ options: ["Off", "Colour", "B&W"] });
     const by = Object.fromEntries(stage.uniforms.map((u) => [u.key, u]));
     expect(by.stock).toMatchObject({ glslType: "int", default: 0 });
     expect(by.base).toMatchObject({ glslType: "vec3", default: [...DEFAULT_NEGATIVE.base] });

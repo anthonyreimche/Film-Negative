@@ -35,7 +35,7 @@ film and both colour balances so a grey scale prints neutral. B&W film reads
 the scan's luminance, so the positive is neutral. See
 [docs/SPEC.md](docs/SPEC.md) and [NOTICE](NOTICE).
 
-Needs Safelight 3.2.9 or later.
+Needs Safelight 3.2.10 or later.
 
 ## Develop
 

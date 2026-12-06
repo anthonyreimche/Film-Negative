@@ -42,11 +42,20 @@ describe("film type", () => {
     expect(labels(rig, view.container)).toEqual([]);
   });
 
+  it("leaves the rows' sections to core while off: each is whole switched off, header included", () => {
+    const { rig, view } = setup();
+    for (const name of ["Film base", "Film", "Print"]) expect(screen.queryByRole("region", { name })).toBeNull();
+    expect(labels(rig, view.container)).toEqual([]);
+    fireEvent.click(screen.getByRole("radio", { name: "Colour" }));
+    for (const name of ["Film base", "Film", "Print"]) expect(section(name).getAttribute("data-enabled")).toBe("true");
+    expect(labels(rig, view.container).length).toBeGreaterThan(0);
+  });
+
   it("loads colour film's values when Colour is chosen from Off, as one undo step", () => {
     const { rig } = setup({ bag: negativePatch({ base: [10, 10, 10] }) });
     fireEvent.click(screen.getByRole("radio", { name: "Colour" }));
     expect(readNegative(rig.bag())).toEqual({ ...COLOUR_FILM, stock: "colour" });
-    expect(rig.commits).toEqual(["Film Negative film type"]);
+    expect(rig.commits).toEqual(["Film type: Colour"]);
   });
 
   it("loads B&W film's values when B&W is chosen from Off", () => {

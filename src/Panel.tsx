@@ -73,7 +73,7 @@ export function FilmNegativePanel() {
     if (stock === n.stock) return;
     const values: Partial<Negative> = n.stock === "off" && stock !== "off" ? { ...startOf(stock), stock } : { stock };
     scope.setParams(negativePatch(values));
-    scope.commit("Film Negative film type");
+    scope.commit(`Film type: ${STOCKS.find((s) => s.value === stock)?.label}`);
   };
 
   const arm = (kind: PickerKind) => {
@@ -105,7 +105,7 @@ export function FilmNegativePanel() {
       <Stack gap={6}>
         <SegmentedControl size="sm" value={n.stock} options={[...STOCKS]} onChange={(v) => chooseStock(STOCKS.find((s) => s.value === v)?.value ?? "off")} />
         <AutoButton title="Auto: fit the film and the print to this photo" disabled={photoId === null} onClick={runAuto} />
-        {n.stock !== "off" && <Rows scope={scope} n={n} armed={armed} arm={arm} />}
+        <Rows scope={scope} n={n} armed={armed} arm={arm} />
         <Text role="status" tone="muted">
           {reading ? <LoadingDots label="Reading" /> : shown || NO_STATUS}
         </Text>
@@ -121,11 +121,14 @@ interface RowsProps {
   arm: (kind: PickerKind) => void;
 }
 
+/** Each section follows the film type, which stays outside them: core hides
+ *  their rows while it is Off, and choosing a film turns them back on. */
 function Rows({ scope, n, armed, arm }: RowsProps) {
   const { PickerIcon, Slider } = api.components;
   const { Button, Row, Section, Stack } = api.ui;
   const start = startOf(n.stock);
   const bw = n.stock === "bw";
+  const enabled = n.stock !== "off";
 
   const pick = (kind: PickerKind, label = "Pick") => (
     <Button
@@ -166,12 +169,12 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
 
   return (
     <>
-      <Section title="Film base" right={pick("base")}>
+      <Section title="Film base" right={enabled ? pick("base") : undefined} enabled={enabled}>
         <Stack gap={2}>
           {bw ? slider("Density", n.base[0], RANGES.base, start.base[0], (v) => ({ base: [v, v, v] }), "Film base") : colour("base", "Film base")}
         </Stack>
       </Section>
-      <Section title="Film">
+      <Section title="Film" enabled={enabled}>
         <Stack gap={2}>
           {number("dmax")}
           {number("offset")}
@@ -183,15 +186,15 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
       </Section>
       {!bw && (
         <>
-          <Section title="Shadows colour" right={pick("low")}>
+          <Section title="Shadows colour" right={enabled ? pick("low") : undefined} enabled={enabled}>
             <Stack gap={2}>{colour("low", "Shadows colour")}</Stack>
           </Section>
-          <Section title="Highlights white balance" right={pick("high")}>
+          <Section title="Highlights white balance" right={enabled ? pick("high") : undefined} enabled={enabled}>
             <Stack gap={2}>{colour("high", "Highlights white balance")}</Stack>
           </Section>
         </>
       )}
-      <Section title="Print">
+      <Section title="Print" enabled={enabled}>
         <Stack gap={2}>
           {number("black")}
           {number("grade")}

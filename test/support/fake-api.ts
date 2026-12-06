@@ -274,8 +274,16 @@ export function fakeApi(options: RigOptions = {}): Rig {
           { value, "aria-label": ariaLabel, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value) },
           ...(opts ?? []).map((o) => React.createElement("option", { key: o.value, value: o.value }, o.label)),
         ),
-      Section: ({ title, right, children }: SectionProps) =>
-        React.createElement("section", { "aria-label": typeof title === "string" ? title : undefined }, title, right, children),
+      Section: ({ title, right, children, enabled }: SectionProps) =>
+        enabled === false
+          ? null
+          : React.createElement(
+              "section",
+              { "aria-label": typeof title === "string" ? title : undefined, "data-enabled": enabled === undefined ? undefined : String(enabled) },
+              title,
+              right,
+              children,
+            ),
       Row: ({ children, style }: RowProps) => React.createElement("div", { style }, children),
       Stack: ({ children, style, gap }: StackProps) => React.createElement("div", { style, "data-gap": gap }, children),
       Text: ({ tone = "primary", size = "sm", role, title, children }: TextProps) =>
