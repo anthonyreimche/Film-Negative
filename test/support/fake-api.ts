@@ -75,6 +75,8 @@ export interface Rig {
   /** Basic's tone values as the photo holds them. */
   params(): ParamValues;
   commits: string[];
+  /** The detail each commit gave, in order; undefined for none. */
+  details: (string | undefined)[];
   sliders(root: ParentNode): SliderProps[];
   settings: Map<string, unknown>;
   renders: RenderCall[];
@@ -170,6 +172,7 @@ export function fakeApi(options: RigOptions = {}): Rig {
   const stages: ProcessingStageContribution[] = [];
   const settingsSections: SettingsContribution[] = [];
   const commits: string[] = [];
+  const details: (string | undefined)[] = [];
   const renders: RenderCall[] = [];
   const settings = new Map<string, unknown>();
   const settingsListeners = new Set<(key: string, value: unknown) => void>();
@@ -217,7 +220,7 @@ export function fakeApi(options: RigOptions = {}): Rig {
         for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key];
         return { paramBag: next };
       }),
-    commitEdit: async (label) => void commits.push(label),
+    commitEdit: async (label, options) => void (commits.push(label), details.push(options?.detail)),
   }));
 
   const photo = fake<CatalogPhoto>(
@@ -238,7 +241,7 @@ export function fakeApi(options: RigOptions = {}): Rig {
         if (!maskId) return develop.getState().setDynParams(patch);
         mask.setState((s) => ({ bag: { ...s.bag, ...patch } }));
       },
-      commit: (label) => void commits.push(label),
+      commit: (label, options) => void (commits.push(label), details.push(options?.detail)),
     };
   }
 
@@ -369,6 +372,7 @@ export function fakeApi(options: RigOptions = {}): Rig {
       return { exposure: p.exposure, contrast: p.contrast, highlights: p.highlights, shadows: p.shadows, whites: p.whites, blacks: p.blacks };
     },
     commits,
+    details,
     sliders: (root) =>
       [...root.querySelectorAll("[data-slider]")].map((el) => {
         const props = sliderProps.get(Number(el.getAttribute("data-slider")));

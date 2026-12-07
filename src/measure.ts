@@ -77,10 +77,10 @@ function checked(session: Session, frame: Frame | null): Frame {
   return frame;
 }
 
-function commit(session: Session, values: Partial<Negative>, label: string): void {
+function commit(session: Session, values: Partial<Negative>, label: string, detail: string): void {
   if (develop().photoId !== session.photoId) throw new Stop(MOVED_ON);
   develop().setDynParams(negativePatch(values));
-  void develop().commitEdit(`Film Negative ${label}`);
+  void develop().commitEdit(`Film Negative ${label}`, { detail });
 }
 
 async function run(work: () => Promise<Result>): Promise<Result> {
@@ -102,7 +102,7 @@ export function pickArea(kind: PickerKind, at: UvRect | Uv): Promise<Result> {
     const stats = areaStats(frame, at, session.negative.stock);
     if (!stats) throw new Stop(OFF_FRAME);
     const picker = PICKERS[kind];
-    commit(session, picker.apply(session.negative, stats[picker.reads]), picker.name.toLowerCase());
+    commit(session, picker.apply(session.negative, stats[picker.reads]), picker.name.toLowerCase(), `${picker.name} set`);
     return { kind: "done", status: `${picker.name} set.` };
   });
 }
@@ -119,7 +119,7 @@ export function autoFit(): Promise<Result> {
     const start = { ...session.negative, stock };
     const measureBase = baseAtStart(start);
     const fitted = autoNegative(start, { dense: reading.dense, thin: reading.thin, ...(measureBase ? { base: reading.base } : {}) });
-    commit(session, fitted, "auto");
+    commit(session, fitted, "auto", "Fitted to the frame");
     return { kind: "done", status: measureBase ? "Fitted, with the film base read from the frame." : "Fitted to the film base set." };
   });
 }

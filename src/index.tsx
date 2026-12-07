@@ -24,7 +24,7 @@ export function activate(host: SafelightAPI): void {
     onReset: () => {
       const dev = host.stores.useDevelopStore.getState();
       dev.setDynParams(negativePatch(DEFAULT_NEGATIVE));
-      void dev.commitEdit("Film Negative reset");
+      void dev.commitEdit("Film Negative reset", { detail: "All settings" });
     },
   });
 }

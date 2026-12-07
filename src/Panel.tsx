@@ -73,7 +73,8 @@ export function FilmNegativePanel() {
     if (stock === n.stock) return;
     const values: Partial<Negative> = n.stock === "off" && stock !== "off" ? { ...startOf(stock), stock } : { stock };
     scope.setParams(negativePatch(values));
-    scope.commit(`Film type: ${STOCKS.find((s) => s.value === stock)?.label}`);
+    const label = STOCKS.find((s) => s.value === stock)?.label;
+    scope.commit("Film type", { detail: stock !== "off" && "base" in values ? `${label} film's start values` : undefined });
   };
 
   const arm = (kind: PickerKind) => {
@@ -146,7 +147,15 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
     </Button>
   );
 
-  const slider = (label: string, value: number, range: Range, rest: number, write: (v: number) => Partial<Negative>, name: string) => (
+  const slider = (
+    label: string,
+    value: number,
+    range: Range,
+    rest: number,
+    write: (v: number) => Partial<Negative>,
+    name: string,
+    shown?: () => number,
+  ) => (
     <Slider
       key={label}
       label={label}
@@ -156,7 +165,7 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
       step={range.step}
       defaultValue={onStep(rest, range)}
       onChange={(v) => scope.setParams(negativePatch(write(v)))}
-      onCommit={() => scope.commit(commitLabel(name))}
+      onCommit={() => scope.commit(commitLabel(name), { detail: shown ? `${label} ${onStep(shown(), range)}` : undefined })}
     />
   );
 
@@ -164,14 +173,14 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
 
   const colour = (k: ColourKey, name: string) =>
     CHANNELS.map((label, c) =>
-      slider(label, n[k][c], RANGES[k], start[k][c], (v) => ({ [k]: withChannel(n[k], c, v) }), name),
+      slider(label, n[k][c], RANGES[k], start[k][c], (v) => ({ [k]: withChannel(n[k], c, v) }), name, () => readNegative(scope.getParams())[k][c]),
     );
 
   return (
     <>
       <Section title="Film base" right={enabled ? pick("base") : undefined} enabled={enabled}>
         <Stack gap={2}>
-          {bw ? slider("Density", n.base[0], RANGES.base, start.base[0], (v) => ({ base: [v, v, v] }), "Film base") : colour("base", "Film base")}
+          {bw ? slider("Density", n.base[0], RANGES.base, start.base[0], (v) => ({ base: [v, v, v] }), "Film base", () => readNegative(scope.getParams()).base[0]) : colour("base", "Film base")}
         </Stack>
       </Section>
       <Section title="Film" enabled={enabled}>

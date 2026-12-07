@@ -55,7 +55,8 @@ describe("film type", () => {
     const { rig } = setup({ bag: negativePatch({ base: [10, 10, 10] }) });
     fireEvent.click(screen.getByRole("radio", { name: "Colour" }));
     expect(readNegative(rig.bag())).toEqual({ ...COLOUR_FILM, stock: "colour" });
-    expect(rig.commits).toEqual(["Film type: Colour"]);
+    expect(rig.commits).toEqual(["Film type"]);
+    expect(rig.details).toEqual(["Colour film's start values"]);
   });
 
   it("loads B&W film's values when B&W is chosen from Off", () => {
@@ -97,6 +98,7 @@ describe("rows", () => {
     expect(rig.bag()[key("base")]).toEqual([113, 55, 27]);
     act(() => green.onCommit?.());
     expect(rig.commits).toEqual(["Film Negative film base"]);
+    expect(rig.details).toEqual(["Green 55"]);
   });
 
   it("writes the one B&W density to every channel", () => {
@@ -146,6 +148,7 @@ describe("pickers", () => {
     expect(call?.options).toMatchObject({ point: "decode", paramBag: MEASURE_BAG });
     readNegative(rig.bag()).base.forEach((v, c) => expect(v).toBeCloseTo(NEGATIVE[c] * 100, 4));
     expect(rig.commits).toEqual(["Film Negative film base"]);
+    expect(rig.details).toEqual(["Film base set"]);
   });
 
   it("shows a picked value on the slider's step", async () => {
@@ -268,6 +271,7 @@ describe("Auto", () => {
     expect(n.stock).toBe("colour");
     expect(n).not.toEqual({ ...DEFAULT_NEGATIVE, stock: "colour" });
     expect(rig.commits).toEqual(["Film Negative auto"]);
+    expect(rig.details).toEqual(["Fitted to the frame"]);
   });
 
   it("does nothing without a photo", () => {

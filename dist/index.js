@@ -182,7 +182,7 @@ function te(e, t) {
 var ne = (e) => {
 	let t = i(e.stock).base;
 	return e.base.every((e, n) => e === t[n]);
-}, S = "film-negative", re = `${S}.invert`, C = (e) => `${re}.${e}`, w = {
+}, re = "film-negative", S = `${re}.invert`, C = (e) => `${S}.${e}`, w = {
 	off: 0,
 	colour: 1,
 	bw: 2
@@ -413,9 +413,9 @@ function G(e, t) {
 	if (!t) throw new H(B);
 	return t;
 }
-function K(e, t, n) {
+function K(e, t, n, r) {
 	if (U().photoId !== e.photoId) throw new H(V);
-	U().setDynParams(k(t)), U().commitEdit(`Film Negative ${n}`);
+	U().setDynParams(k(t)), U().commitEdit(`Film Negative ${n}`, { detail: r });
 }
 async function q(e) {
 	try {
@@ -438,7 +438,7 @@ function Ce(e, t) {
 		})), t, n.negative.stock);
 		if (!i) throw new H(Se);
 		let a = R[e];
-		return K(n, a.apply(n.negative, i[a.reads]), a.name.toLowerCase()), {
+		return K(n, a.apply(n.negative, i[a.reads]), a.name.toLowerCase(), `${a.name} set`), {
 			kind: "done",
 			status: `${a.name} set.`
 		};
@@ -456,7 +456,7 @@ function we() {
 			dense: r.dense,
 			thin: r.thin,
 			...a ? { base: r.base } : {}
-		}), "auto"), {
+		}), "auto", "Fitted to the frame"), {
 			kind: "done",
 			status: a ? "Fitted, with the film base read from the frame." : "Fitted to the film base set."
 		};
@@ -511,7 +511,9 @@ function ke() {
 			...i(t),
 			stock: t
 		} : { stock: t };
-		e.setParams(k(n)), e.commit(`Film type: ${J.find((e) => e.value === t)?.label}`);
+		e.setParams(k(n));
+		let r = J.find((e) => e.value === t)?.label;
+		e.commit("Film type", { detail: t !== "off" && "base" in n ? `${r} film's start values` : void 0 });
 	}, b = (e) => {
 		d(null), m === e ? (L.develop.setAreaPick(null), h(null)) : (L.develop.setAreaPick({
 			onPick: (t) => {
@@ -552,7 +554,7 @@ function Ae({ scope: t, n, armed: r, arm: a }) {
 	}, /* @__PURE__ */ I.createElement(u, {
 		gap: 4,
 		align: "center"
-	}, /* @__PURE__ */ I.createElement(o, { size: 12 }), t)), _ = (e, n, r, i, a, o) => /* @__PURE__ */ I.createElement(s, {
+	}, /* @__PURE__ */ I.createElement(o, { size: 12 }), t)), _ = (e, n, r, i, a, o, l) => /* @__PURE__ */ I.createElement(s, {
 		key: e,
 		label: e,
 		value: c(n, r),
@@ -561,8 +563,8 @@ function Ae({ scope: t, n, armed: r, arm: a }) {
 		step: r.step,
 		defaultValue: c(i, r),
 		onChange: (e) => t.setParams(k(a(e))),
-		onCommit: () => t.commit(De(o))
-	}), v = (t) => _(Y[t], n[t], e[t], p[t], (e) => ({ [t]: e }), Y[t]), y = (t, r) => Te.map((i, a) => _(i, n[t][a], e[t], p[t][a], (e) => ({ [t]: Oe(n[t], a, e) }), r));
+		onCommit: () => t.commit(De(o), { detail: l ? `${e} ${c(l(), r)}` : void 0 })
+	}), v = (t) => _(Y[t], n[t], e[t], p[t], (e) => ({ [t]: e }), Y[t]), y = (r, i) => Te.map((a, o) => _(a, n[r][o], e[r], p[r][o], (e) => ({ [r]: Oe(n[r], o, e) }), i, () => O(t.getParams())[r][o]));
 	return /* @__PURE__ */ I.createElement(I.Fragment, null, /* @__PURE__ */ I.createElement(d, {
 		title: "Film base",
 		right: h ? g("base") : void 0,
@@ -571,7 +573,7 @@ function Ae({ scope: t, n, armed: r, arm: a }) {
 		e,
 		e,
 		e
-	] }), "Film base") : y("base", "Film base"))), /* @__PURE__ */ I.createElement(d, {
+	] }), "Film base", () => O(t.getParams()).base[0]) : y("base", "Film base"))), /* @__PURE__ */ I.createElement(d, {
 		title: "Film",
 		enabled: h
 	}, /* @__PURE__ */ I.createElement(f, { gap: 2 }, v("dmax"), v("offset")), /* @__PURE__ */ I.createElement(u, { gap: 6 }, g("dmax", "Pick D max"), g("offset", "Pick Scan bias"))), !m && /* @__PURE__ */ I.createElement(I.Fragment, null, /* @__PURE__ */ I.createElement(d, {
@@ -603,7 +605,7 @@ var je = "\nif (stock == 1 || stock == 2) {\n  vec3 fnIn = stock == 2 ? vec3(dot
 });
 function Me() {
 	return {
-		id: re,
+		id: S,
 		name: "Film Negative",
 		phase: "decode",
 		priority: 900,
@@ -636,7 +638,7 @@ function Me() {
 }
 //#endregion
 //#region src/index.tsx
-var Ne = `${S}.panel`;
+var Ne = `${re}.panel`;
 function Pe(e) {
 	ye(e), e.registerProcessingStage(Me()), e.registerPanel({
 		id: Ne,
@@ -650,7 +652,7 @@ function Pe(e) {
 		modules: ["develop"],
 		onReset: () => {
 			let t = e.stores.useDevelopStore.getState();
-			t.setDynParams(k(r)), t.commitEdit("Film Negative reset");
+			t.setDynParams(k(r)), t.commitEdit("Film Negative reset", { detail: "All settings" });
 		}
 	});
 }
