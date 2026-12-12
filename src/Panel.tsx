@@ -56,6 +56,7 @@ export function FilmNegativePanel() {
   const [reading, setReading] = React.useState(false);
   const [armed, setArmed] = React.useState<PickerKind | null>(null);
   const held = api.develop.useCanvasToolHeld();
+  const t = api.i18n.useT();
 
   // Core lets go of the canvas on Escape, or when another tool takes it.
   React.useEffect(() => {
@@ -102,13 +103,13 @@ export function FilmNegativePanel() {
   };
 
   return (
-    <Panel title="Film Negative">
+    <Panel id="Film Negative" title={t("Film Negative")}>
       <Stack gap={6}>
-        <SegmentedControl size="sm" value={n.stock} options={[...STOCKS]} onChange={(v) => chooseStock(STOCKS.find((s) => s.value === v)?.value ?? "off")} />
-        <AutoButton title="Auto: fit the film and the print to this photo" disabled={photoId === null} onClick={runAuto} />
+        <SegmentedControl size="sm" value={n.stock} options={STOCKS.map((s) => ({ value: s.value, label: t(s.label) }))} onChange={(v) => chooseStock(STOCKS.find((s) => s.value === v)?.value ?? "off")} />
+        <AutoButton title={t("Auto: fit the film and the print to this photo")} disabled={photoId === null} onClick={runAuto} />
         <Rows scope={scope} n={n} armed={armed} arm={arm} />
         <Text role="status" tone="muted">
-          {reading ? <LoadingDots label="Reading" /> : shown || NO_STATUS}
+          {reading ? <LoadingDots label={t("Reading")} /> : shown ? t(shown) : NO_STATUS}
         </Text>
       </Stack>
     </Panel>
@@ -130,6 +131,7 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
   const start = startOf(n.stock);
   const bw = n.stock === "bw";
   const enabled = n.stock !== "off";
+  const t = api.i18n.useT();
 
   const pick = (kind: PickerKind, label = "Pick") => (
     <Button
@@ -137,12 +139,12 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
       size="sm"
       active={armed === kind}
       aria-pressed={armed === kind}
-      title={`Pick ${PICKERS[kind].name}: drag over or click ${PICKERS[kind].over} (Esc cancels)`}
+      title={t(PICKERS[kind].title)}
       onClick={() => arm(kind)}
     >
       <Row gap={4} align="center">
         <PickerIcon size={12} />
-        {label}
+        {t(label)}
       </Row>
     </Button>
   );
@@ -158,7 +160,7 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
   ) => (
     <Slider
       key={label}
-      label={label}
+      label={t(label)}
       value={onStep(value, range)}
       min={range.min}
       max={range.max}
@@ -178,12 +180,12 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
 
   return (
     <>
-      <Section title="Film base" right={enabled ? pick("base") : undefined} enabled={enabled}>
+      <Section title={t("Film base")} right={enabled ? pick("base") : undefined} enabled={enabled}>
         <Stack gap={2}>
           {bw ? slider("Density", n.base[0], RANGES.base, start.base[0], (v) => ({ base: [v, v, v] }), "Film base", () => readNegative(scope.getParams()).base[0]) : colour("base", "Film base")}
         </Stack>
       </Section>
-      <Section title="Film" enabled={enabled}>
+      <Section title={t("Film")} enabled={enabled}>
         <Stack gap={2}>
           {number("dmax")}
           {number("offset")}
@@ -195,15 +197,15 @@ function Rows({ scope, n, armed, arm }: RowsProps) {
       </Section>
       {!bw && (
         <>
-          <Section title="Shadows colour" right={enabled ? pick("low") : undefined} enabled={enabled}>
+          <Section title={t("Shadows colour")} right={enabled ? pick("low") : undefined} enabled={enabled}>
             <Stack gap={2}>{colour("low", "Shadows colour")}</Stack>
           </Section>
-          <Section title="Highlights white balance" right={enabled ? pick("high") : undefined} enabled={enabled}>
+          <Section title={t("Highlights white balance")} right={enabled ? pick("high") : undefined} enabled={enabled}>
             <Stack gap={2}>{colour("high", "Highlights white balance")}</Stack>
           </Section>
         </>
       )}
-      <Section title="Print" enabled={enabled}>
+      <Section title={t("Print")} enabled={enabled}>
         <Stack gap={2}>
           {number("black")}
           {number("grade")}

@@ -63,6 +63,9 @@ export interface RigOptions {
   params?: ParamValues;
   maskId?: string;
   photoId?: string | null;
+  /** The language api.i18n answers in, and its messages by English key. */
+  language?: string;
+  messages?: Record<string, string>;
 }
 
 export interface Rig {
@@ -94,6 +97,8 @@ export interface Rig {
   viewValues(): Record<string, unknown> | null;
   develop: FakeDevelopStore;
   settle(): void;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
 }
 
 /** A fake of `T` from the members a test needs: reading any other member
@@ -167,7 +172,18 @@ function subscribable<T>(initial: T) {
   };
 }
 
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text: string, values?: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
+
 export function fakeApi(options: RigOptions = {}): Rig {
+  const asked = new Set<string>();
+  const language = options.language ?? "en";
+  const messages = options.messages ?? {};
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values);
+  };
   const panels: PanelContribution[] = [];
   const stages: ProcessingStageContribution[] = [];
   const settingsSections: SettingsContribution[] = [];
@@ -335,6 +351,10 @@ export function fakeApi(options: RigOptions = {}): Rig {
         for (const u of c.uniforms) defaults.set(`${c.id}.${u.key}`, u.default);
       },
       registerSettings: (c) => void settingsSections.push(c),
+      i18n: fake<SafelightAPI["i18n"]>(
+        { t, useT: () => t, language: () => language, useLanguage: () => language, onChange: () => () => {} },
+        "api.i18n",
+      ),
       components: fake<SafelightAPI["components"]>({ Panel: ({ title, children }: PanelProps) => React.createElement("div", { "data-panel": title }, children), Slider, AutoButton, PickerIcon: () => React.createElement("svg", { "data-picker-icon": "" }) }, "api.components"),
       ui,
       develop: developApi,
@@ -398,6 +418,7 @@ export function fakeApi(options: RigOptions = {}): Rig {
     },
     viewValues: () => viewValues,
     develop,
+    asked,
     settle: () => develop.setState({ histogram: fake<HistogramData>({}, `histogram#${++histogramSerial}`) }),
   };
 }

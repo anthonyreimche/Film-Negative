@@ -35,7 +35,11 @@ film and both colour balances so a grey scale prints neutral. B&W film reads
 the scan's luminance, so the positive is neutral. See
 [docs/SPEC.md](docs/SPEC.md) and [NOTICE](NOTICE).
 
-Needs Safelight 3.2.10 or later.
+Needs Safelight 3.2.11 or later.
+
+## Languages
+
+From 1.2.0, on Safelight 3.2.11 or newer, the panel follows Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names stay in English, because they are saved with the edit.
 
 ## Develop
 
